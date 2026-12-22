@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do utilizador TechAI e respetivas preferências de interface e assistente.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único do utilizador Firebase Auth."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nome exibido na TechAI."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "format": "email",
+          "description": "E-mail associado à conta do utilizador."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "URL HTTPS opcional da foto de perfil (ex.: Google)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["Escuro", "Claro"]
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": ["Pequeno", "Normal", "Grande"]
+        },
+        "responseStyle": {
+          "type": "string",
+          "enum": ["Equilibrado", "Curto", "Detalhado", "Formal"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["Português", "English"]
+        },
+        "aboutUser": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "preferredCodeLang": {
+          "type": "string",
+          "enum": ["Python", "JavaScript", "TypeScript", "C#", "HTML"]
+        },
+        "breakReminder": {
+          "type": "string",
+          "enum": ["Desligado", "A cada 30 min", "A cada hora"]
+        },
+        "features": {
+          "type": "object",
+          "description": "Interruptores de funcionalidades, privacidade e notificações."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "theme",
+        "fontSize",
+        "responseStyle",
+        "language",
+        "aboutUser",
+        "preferredCodeLang",
+        "breakReminder",
+        "features",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Metadados de uma conversa privada do utilizador com a TechAI.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "pinned",
+        "projectId",
+        "messageCount",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Mensagem individual pertencente a uma conversa privada.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24000
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "role",
+        "content",
+        "attachmentName",
+        "model",
+        "createdAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Espaço de projeto privado criado pelo utilizador para organizar conversas.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "description",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Item guardado na biblioteca pessoal do utilizador (documento, código, anúncio, plano ou nota).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Documento", "Código", "Anúncio", "Plano", "Nota"]
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "content",
+        "category",
+        "conversationId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documento privado do perfil e definições de cada utilizador."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Conversas privadas pertencentes ao utilizador."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Mensagens individuais dentro de cada conversa privada."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Projetos privados criados pelo utilizador."
+    },
+    "/users/{userId}/library/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Biblioteca pessoal de conteúdo guardado pelo utilizador."
+    }
+  }
+}

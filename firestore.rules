@@ -1,0 +1,291 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+    function isValidFeatures(f) {
+      return f is map
+        && f.keys().hasAll(['webSearch', 'createFiles', 'memory', 'voice', 'codeHighlight', 'quietHours', 'notifReady', 'notifNews', 'notifEmail', 'improveAI'])
+        && f.keys().hasOnly(['webSearch', 'createFiles', 'memory', 'voice', 'codeHighlight', 'quietHours', 'notifReady', 'notifNews', 'notifEmail', 'improveAI'])
+        && f.webSearch is bool
+        && f.createFiles is bool
+        && f.memory is bool
+        && f.voice is bool
+        && f.codeHighlight is bool
+        && f.quietHours is bool
+        && f.notifReady is bool
+        && f.notifNews is bool
+        && f.notifEmail is bool
+        && f.improveAI is bool;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'theme', 'fontSize',
+          'responseStyle', 'language', 'aboutUser', 'preferredCodeLang',
+          'breakReminder', 'features', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'theme', 'fontSize',
+          'responseStyle', 'language', 'aboutUser', 'preferredCodeLang',
+          'breakReminder', 'features', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isNonEmptyString(data.displayName, 80)
+        && isNonEmptyString(data.email, 160)
+        && (!('photoURL' in data) || isOptionalString(data.photoURL, 512))
+        && data.theme in ['Escuro', 'Claro']
+        && data.fontSize in ['Pequeno', 'Normal', 'Grande']
+        && data.responseStyle in ['Equilibrado', 'Curto', 'Detalhado', 'Formal']
+        && data.language in ['Português', 'English']
+        && isOptionalString(data.aboutUser, 500)
+        && data.preferredCodeLang in ['Python', 'JavaScript', 'TypeScript', 'C#', 'HTML']
+        && data.breakReminder in ['Desligado', 'A cada 30 min', 'A cada hora']
+        && isValidFeatures(data.features)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Conversation
+    function isValidConversation(data, userId, conversationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'pinned', 'projectId',
+          'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'pinned', 'projectId',
+          'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == conversationId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.title, 120)
+        && data.pinned is bool
+        && isOptionalString(data.projectId, 128)
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 500
+        && isOptionalString(data.lastMessagePreview, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ChatMessage
+    function isValidChatMessage(data, userId, messageId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'role', 'content', 'attachmentName', 'model', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'role', 'content', 'attachmentName', 'model', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == messageId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.role in ['user', 'assistant']
+        && isNonEmptyString(data.content, 24000)
+        && isOptionalString(data.attachmentName, 200)
+        && isOptionalString(data.model, 64)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Project
+    function isValidProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'description', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'description', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == projectId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.name, 80)
+        && isOptionalString(data.description, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LibraryItem
+    function isValidLibraryItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'content', 'category', 'conversationId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'content', 'category', 'conversationId', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == itemId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.title, 120)
+        && isNonEmptyString(data.content, 24000)
+        && data.category in ['Documento', 'Código', 'Anúncio', 'Plano', 'Nota']
+        && isOptionalString(data.conversationId, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function ownsParentConversation(userId, conversationId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId))
+        && get(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+    }
+
+    // Private User Profile (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'theme', 'fontSize', 'responseStyle',
+          'language', 'aboutUser', 'preferredCodeLang', 'breakReminder',
+          'features', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Conversations subcollection
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && isValidConversation(incoming(), userId, conversationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && isValidConversation(incoming(), userId, conversationId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['projectId', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'lastMessagePreview', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messageCount', 'lastMessagePreview', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        // Messages subcollection (Master Gate checks parent conversation ownership)
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId)
+            && isOwner(userId) && ownsParentConversation(userId, conversationId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && isValidChatMessage(incoming(), userId, messageId)
+            && incoming().createdAt == request.time
+            && ownsParentConversation(userId, conversationId);
+          allow update: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && isValidChatMessage(incoming(), userId, messageId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content'])
+            && ownsParentConversation(userId, conversationId);
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId)
+            && isOwner(userId) && existing().ownerId == request.auth.uid;
+        }
+      }
+
+      // Projects subcollection
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && isValidProject(incoming(), userId, projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && isValidProject(incoming(), userId, projectId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(projectId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Personal Library subcollection
+      match /library/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidLibraryItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidLibraryItem(incoming(), userId, itemId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

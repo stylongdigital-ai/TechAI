@@ -1,0 +1,6 @@
+{
+  "name": "TechAI",
+  "description": "Assistente de inteligência artificial da Stylong Digital com início de sessão Google via Firebase, histórico sincronizado na nuvem e respostas em tempo real.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
